@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](#license)
 [![CI](https://github.com/Compuute/compuute-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/Compuute/compuute-scan/actions/workflows/ci.yml)
 
-> **v0.6.2 — now with .NET, Java, and Kotlin support.** Released alongside the official [Microsoft MCP C# SDK v1.0](https://devblogs.microsoft.com/dotnet/release-v10-of-the-official-mcp-csharp-sdk/) (March 2026) and the official Java/Spring MCP SDK. First security scanner to cover every language with an official MCP SDK.
+> **v0.6.2 — now with .NET, Java, and Kotlin support.** Released alongside the official [Microsoft MCP C# SDK v1.0](https://devblogs.microsoft.com/dotnet/release-v10-of-the-official-mcp-csharp-sdk/) (March 2026) and the official Java/Spring MCP SDK. Covers every language with an official MCP SDK.
 
 ---
 
@@ -18,8 +18,11 @@
 
 ## Quick Start
 
+> **Note:** the npm package is not yet published. Run from source until it is.
+
 ```bash
-npx compuute-scan ./path/to/mcp-server
+git clone https://github.com/Compuute/compuute-scan.git
+node compuute-scan/compuute-scan.js ./path/to/mcp-server
 ```
 
 Or with Docker isolation (recommended for client code):
@@ -35,11 +38,9 @@ docker compose build
 ## Installation
 
 ```bash
-# npm (global)
-npm install -g compuute-scan
-
-# npx (no install)
-npx compuute-scan ./mcp-server
+# From source (npm package not yet published)
+git clone https://github.com/Compuute/compuute-scan.git
+node compuute-scan/compuute-scan.js ./mcp-server
 
 # Docker (isolated scanning)
 git clone https://github.com/Compuute/compuute-scan.git
@@ -51,7 +52,7 @@ docker compose build
 
 ## What It Scans
 
-### VIGIL Security Layers
+### Security Layers (Compuute audit methodology)
 
 | Layer | Focus | Availability |
 |-------|-------|-------------|
@@ -161,7 +162,7 @@ compuute-scan <path> [options]
   --output, -o <file>        Write report to file
   --json                     Output as JSON
   --sarif                    Output as SARIF (GitHub Code Scanning)
-  --layer <L0-L1>            Filter by VIGIL layer
+  --layer <L0-L1>            Filter by layer
   --min-severity <level>     Filter: critical, high, medium, low
   --fail-on-severity <level> Exit code 1 if findings >= severity (for CI)
   --verbose                  Show files being scanned
@@ -172,7 +173,8 @@ compuute-scan <path> [options]
 
 ```yaml
 # GitHub Actions example
-- run: npx compuute-scan ./src --fail-on-severity high --sarif --output results.sarif
+- run: git clone --depth 1 https://github.com/Compuute/compuute-scan.git /tmp/compuute-scan
+- run: node /tmp/compuute-scan/compuute-scan.js ./src --fail-on-severity high --sarif --output results.sarif
 - uses: github/codeql-action/upload-sarif@v3
   with:
     sarif_file: results.sarif

@@ -2,7 +2,9 @@
 
 > Last updated: 2026-04-10
 
-## Current State (v0.3.1)
+## State as of 2026-04-10 (v0.3.1)
+
+> Current release is v0.6.2 (37 L1 rules, 8 languages). See [CHANGELOG.md](CHANGELOG.md) for what shipped after this snapshot.
 
 ### Open-Core Model
 
@@ -11,13 +13,13 @@
 | Tier | Layers | Rules | Technology | What You Get |
 |---|---|---|---|---|
 | **Open Source** (this repo) | L0 + L1 | 22 | Pattern matching | Discovery, sandboxing, code execution risks |
-| **[Compuute Professional Audit](https://compuute.se/audit)** | L0–L4 | 49 | **Knowledge graph + dataflow analysis** | Architecture-aware analysis, attack path visualization, OWASP/NIS2/GDPR/DORA compliance |
+| **[Compuute Professional Audit](https://compuute.se/audit)** | L0–L4 | Manual | **Manual review by a senior consultant** (dataflow traced by hand; knowledge-graph tooling is planned, see v1.0 below) | Architecture-aware analysis, OWASP/NIS2/GDPR/DORA mapping |
 
 ### The Difference
 
 ```
 L0-L1 (Open Source)              L2-L4 (Professional Audit)
-Pattern matching                 Knowledge graph-driven analysis
+Pattern matching                 Manual dataflow review
 ─────────────────                ──────────────────────────────
 "eval(x) found on line 42"      "x originates from req.body.input,
                                   passes through transform() without
@@ -62,7 +64,7 @@ Based on ecosystem analysis (April 2026):
 ## Completed Milestones
 
 ### v0.1.0 — Initial Release
-- Core scanner with VIGIL 5-layer model
+- Core scanner with the 5-layer audit model (formerly named VIGIL)
 - 20 rules (L1-L4)
 - Markdown output
 - Docker-isolated scanning workflow
