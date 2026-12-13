@@ -210,7 +210,7 @@ const L1_X402_RULES = [
       if (isComment(line)) return false;
       // Lowercase call sites only — SettleResponse(...) in a type annotation
       // or a docstring is not a settlement call
-      if (!/(?:^|[^A-Za-z0-9])settle[a-z_]*\s*\(/.test(line)) return false;
+      if (!/(?:^|[^A-Za-z0-9_])settle[a-z_]*\(/.test(line)) return false;
       // Definitions and imports, not call sites
       if (/^\s*(async\s+)?(def|function|fn|func)\s/.test(line)) return false;
       if (/^\s*(export\s+)?(const|let|var)\s+\w*settle\w*\s*=/i.test(line)) return false;
@@ -260,6 +260,7 @@ const L1_X402_RULES = [
       /\breplay\b/i,
       /usedNonces|used_nonces|seenNonces|seen_nonces|idempotenc/i,
       /\bexpir|\bdeadline\b|\bttl\b/i,
+      /\bclaim\w*\s*\(|payment_guard|paymentGuard|replay_guard/i,
     ],
     contextCheck: X402_CONTEXT_CHECK,
   },
@@ -315,7 +316,7 @@ const L1_X402_RULES = [
     multiLineTest: (lines, i) => {
       const line = lines[i];
       if (/^\s*#/.test(line)) return false;
-      if (!/^\s*(async\s+)?def\s+\w*(pay|paid|x402)\w*\s*\(/i.test(line)) return false;
+      if (!/^\s*async\s+def\s+\w*(pay|paid|x402)\w*\s*\(/i.test(line)) return false;
       // Gather the signature (may wrap across lines)
       let sig = '';
       for (let j = i; j < Math.min(i + 8, lines.length); j++) {
@@ -389,7 +390,7 @@ const L1_X402_NEGATIVE_RULES = [
       '2.23.0 a default per-payment cap and stablecoin allowlist exist — check that nothing has ' +
       'turned them off (see L1-048) before treating the default as sufficient.',
     // maxAmountRequired is the x402 quote field, not a cap — excluded deliberately.
-    pattern: /(MAX_(PAYMENT|AMOUNT|SPEND|USDC)|maxAmount(?!Required)|max_amount|spendCap|spend_cap|spendingLimit|spending_limit|paymentBudget|payment_budget)/i,
+    pattern: /(MAX_(PAYMENT|AMOUNT|SPEND|USDC|PRICE)|maxAmount(?!Required)|max_amount|maxPrice|max_price|spendCap|spend_cap|spendingLimit|spending_limit|paymentBudget|payment_budget)/i,
     contextRequired: 'x402',
   },
 ];
