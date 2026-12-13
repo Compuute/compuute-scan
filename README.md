@@ -2,7 +2,7 @@
 
 **Open-source security scanner for MCP servers. Detects sandboxing, code execution, dependency, and supply-chain risks across all languages with official MCP SDKs: TypeScript, JavaScript, Python, Go, Rust, C#, Java, and Kotlin. Zero dependencies.**
 
-[![Version](https://img.shields.io/badge/version-0.6.2-blue)](#)
+[![Version](https://img.shields.io/badge/version-0.7.0-blue)](#)
 [![License](https://img.shields.io/badge/license-MIT-green)](#license)
 [![CI](https://github.com/Compuute/compuute-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/Compuute/compuute-scan/actions/workflows/ci.yml)
 
@@ -63,7 +63,7 @@ docker compose build
 
 ### Open Source Rules (L0 + L1)
 
-**37 per-file rules + 2 negative rules + 3 dependency checks** covering code execution, sandboxing, discovery, and supply chain:
+**45 per-file rules + 3 negative rules + 3 dependency checks** covering code execution, sandboxing, discovery, supply chain, and the x402 agentic-payment surface:
 
 | Category | Examples |
 |----------|----------|
@@ -82,6 +82,7 @@ docker compose build
 | **Known CVEs (offline)** | 40+ top npm/PyPI/Go packages with curated vulnerable version ranges |
 | **Dependency age** | Packages two or more major versions behind current |
 | **License compliance** | Copyleft licenses (GPL, AGPL, LGPL, SSPL) in `node_modules` |
+| **x402 payment surface** | Unpinned facilitator, testnet leakage into production quotes, amount precision, `X-Payment` decoding, unawaited settlement, payment replay, request-controlled payment requirements, payment-gate ordering, missing spend cap |
 | **Discovery** | Transport detection, tool inventory, dependency pinning across 8 package managers |
 
 ### Language-Specific Rules
@@ -182,7 +183,7 @@ compuute-scan <path> [options]
 
 As of v0.5.0, the scanner is organized as modules under `src/` and concatenated into `compuute-scan.js` by `scripts/build.js`. Do not edit the top-level `compuute-scan.js` directly — it is generated output.
 
-Rules live in `src/rules-l1.js` as objects:
+Rules live in `src/rules-l1.js` (and `src/rules-x402.js` for the payment surface) as objects:
 
 ```javascript
 {

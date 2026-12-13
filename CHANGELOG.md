@@ -2,6 +2,33 @@
 
 All notable changes to `compuute-scan` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] — 2026-12-13
+
+**Focus: the x402 agentic-payment surface. Nine rules covering what a scanner sees when an autonomous agent pays an endpoint directly.**
+
+MCP rules read a server that answers requests. These read a server that takes money for answering them, over an irreversible rail, from a counterparty that is software. The failure modes are not the same: a bypassed payment gate is a silent loss, not an exposure, and there is no chargeback behind it. No public protocol-level security audit of x402 exists as of this release — Trail of Bits, OpenZeppelin and Certik have published none — so replay and facilitator-trust are the service's problem, not the protocol's.
+
+Every rule is gated on the file already referencing the x402 surface (`x402`, `X-Payment`, `paymentRequirements`, `payTo`, `facilitator`). Without that gate, tokens like `amount`, `verify` and `settle` would match ordinary billing code in every repository scanned.
+
+### Added
+
+- **L1-039 — x402 facilitator endpoint not pinned** (critical). The facilitator is the only party that tells the service whether a payment verified. Read from unvalidated env, or reached over plaintext HTTP, anyone who can set that value returns `isValid: true` for payments that never happened.
+- **L1-040 — Testnet payment network or facilitator in a non-test source file** (high). Base Sepolia constants outside test code. Mainnet USDC cannot verify against a testnet-only facilitator; a testnet asset on a mainnet route gives away resources for worthless tokens. Network, asset address and EIP-712 domain must be selected together — Base mainnet USDC signs as `"USD Coin"`, Base Sepolia USDC signs as `"USDC"`, and a mismatch surfaces as what looks like a bad API key.
+- **L1-041 — Payment amount built by interpolation or floating-point arithmetic** (high). x402 quotes atomic units as a decimal string. Floats lose precision at the edge; interpolation from a non-constant lets the caller influence the price downward.
+- **L1-042 — `X-Payment` header decoded without size or schema validation** (high). Attacker-supplied base64 expanded into a structured object before any payment is proven.
+- **L1-043 — Settlement call not awaited** (critical). The handler returns the paid resource while `settle()` is still in flight and never learns that it failed.
+- **L1-044 — Payment verification without visible replay or expiry check** (critical). A signed payment payload is a bearer credential; without a nonce store and the `validAfter`/`validBefore` window, one real payment buys unlimited calls.
+- **L1-045 — Payment requirements derived from request input** (high). `payTo`, `asset`, `network` or amount taken from the request being quoted. A poisoned `/.well-known/x402` manifest redirects payments from every agent that cached it, not only the one that sent the request.
+- **L1-046 — Paid route validates a required body before the payment gate** (medium). Discovery clients probe with no body; a required body makes the framework answer 422 before the payment gate runs, and the probe concludes the endpoint takes no payment. The service is invisible to paying agents while looking healthy from the inside. Verify with `npx awal x402 details <url>`.
+- **L1-047 — No spend cap found in x402 payment code** (medium, negative check). The control that turns a pricing bug, a prompt injection or a runaway retry loop into a bounded loss. On an irreversible rail it is the only control still working after the funds have moved.
+- `skipPathPattern` on rules — scopes a rule away from paths where the pattern is expected. Used by L1-040 so test suites can pin testnet values without being flagged.
+- `contextRequired: 'x402'` for negative checks, so L1-047 stays silent in repositories that take no payments.
+- 13 fixtures under `death-by-mcp/fixtures-x402/` and 20 regression assertions, including two that assert the ruleset stays silent outside a payment surface.
+
+### Signal quality
+
+Validated against a production x402 implementation (`compuute-scan-api` v0.5.2, Python/FastAPI, CDP facilitator, Base mainnet): 6 findings, of which 4 are actionable — unpinned facilitator override, two payment verifications with no replay protection, and no spend cap anywhere in the codebase. The first draft of these rules produced 15 findings on the same target; tightening prose detection on L1-041, host detection on L1-039, case sensitivity on L1-043 and test-path scoping on L1-040 removed the 9 that were noise. The honesty pin still applies: these are triage signals, not confirmed exploits.
+
 ## [0.6.2] — 2026-05-22
 
 **Focus: cross-rule consistency post-L1-038. Closes runner-binary blindspot in adjacent recommendations.**

@@ -32,6 +32,10 @@ function scanFile(filePath, repoPath, allRules, guardWindow) {
   const findings = [];
 
   for (const rule of allRules) {
+    // Path-scoped rules: skip files where the pattern is expected (e.g. test
+    // fixtures that legitimately carry testnet constants)
+    if (rule.skipPathPattern && rule.skipPathPattern.test(relPath)) continue;
+
     // Count-based detection: fires when pattern exceeds N occurrences in a file
     if (rule.countThreshold) {
       let count = 0;
@@ -79,9 +83,11 @@ function scanFile(filePath, repoPath, allRules, guardWindow) {
 function runNegativeChecks(allContent, negativeRules, sourceFiles) {
   const findings = [];
   const hasRust = sourceFiles ? sourceFiles.some(f => f.endsWith('.rs')) : false;
+  const hasX402 = allContent ? X402_MARKER.test(allContent) : false;
   for (const rule of negativeRules) {
     // Skip context-specific rules when context doesn't apply
     if (rule.contextRequired === 'rust' && !hasRust) continue;
+    if (rule.contextRequired === 'x402' && !hasX402) continue;
     if (!rule.pattern.test(allContent)) {
       findings.push(makeFinding(rule, '(entire codebase)', null, 'Pattern not found in any source file'));
     }
