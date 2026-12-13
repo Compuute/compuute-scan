@@ -21,6 +21,13 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      - name: Block undisclosed material in public docs
+        run: |
+          if grep -rInE "DO NOT DISTRIBUTE|PRE-DISCLOSURE" --include='*.md' . ; then
+            echo "::error::Pre-disclosure material must not be committed to this public repo."
+            exit 1
+          fi
+
       - name: Integrity verification
         run: node verify-integrity.js --audit-only
 
