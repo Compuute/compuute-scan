@@ -6,7 +6,9 @@ All notable changes to `compuute-scan` are documented here. The format follows [
 
 **Focus: the x402 agentic-payment surface. Nine rules covering what a scanner sees when an autonomous agent pays an endpoint directly.**
 
-MCP rules read a server that answers requests. These read a server that takes money for answering them, over an irreversible rail, from a counterparty that is software. The failure modes are not the same: a bypassed payment gate is a silent loss, not an exposure, and there is no chargeback behind it. No public protocol-level security audit of x402 exists as of this release — Trail of Bits, OpenZeppelin and Certik have published none — so replay and facilitator-trust are the service's problem, not the protocol's.
+MCP rules read a server that answers requests. These read a server that takes money for answering them, over an irreversible rail, from a counterparty that is software. The failure modes are not the same: a bypassed payment gate is a silent loss, not an exposure, and there is no chargeback behind it.
+
+The public record is thinner than the risk warrants, and awkward to consume: the x402 Foundation shipped fixes for three critical SDK flaws on 2026-08-18 without advisories, and the changelogs do not label them as security fixes — so `npm audit` and the PyPI index never flagged the vulnerable releases. Version comparison is the only detection path. [docs/x402-coverage.md](docs/x402-coverage.md) maps every rule here to the published findings, and names what is deliberately not covered.
 
 Every rule is gated on the file already referencing the x402 surface (`x402`, `X-Payment`, `paymentRequirements`, `payTo`, `facilitator`). Without that gate, tokens like `amount`, `verify` and `settle` would match ordinary billing code in every repository scanned.
 
@@ -21,6 +23,9 @@ Every rule is gated on the file already referencing the x402 surface (`x402`, `X
 - **L1-045 — Payment requirements derived from request input** (high). `payTo`, `asset`, `network` or amount taken from the request being quoted. A poisoned `/.well-known/x402` manifest redirects payments from every agent that cached it, not only the one that sent the request.
 - **L1-046 — Paid route validates a required body before the payment gate** (medium). Discovery clients probe with no body; a required body makes the framework answer 422 before the payment gate runs, and the probe concludes the endpoint takes no payment. The service is invisible to paying agents while looking healthy from the inside. Verify with `npx awal x402 details <url>`.
 - **L1-047 — No spend cap found in x402 payment code** (medium, negative check). The control that turns a pricing bug, a prompt injection or a runaway retry loop into a bounded loss. On an irreversible rail it is the only control still working after the funds have moved.
+- **L1-048 — x402 SDK spend controls explicitly disabled** (critical). `spendControls: false` turns off the per-payment cap and stablecoin allowlist that the client SDKs gained in 2.23.0, restoring the default the cap was added to prevent.
+- **x402 SDK version table in the offline CVE database** — `@x402/fetch`, `@x402/axios`, `@x402/svm` and `@x402/extensions` below 2.23.0, and `@x402/core` below 2.27.0. These have no CVE identifiers and are invisible to `npm audit`. The Python and Go SDKs are deliberately absent: the same three criticals were fixed on 2026-08-18, but no fixed version number has been published, and a version table needs an exact boundary rather than a guess.
+- **docs/x402-coverage.md** — every rule mapped to the V12/CSA review (25 findings, 3 critical, published 2026-10-22), the five-attack academic analysis, and the open `x402-express` report, with the gaps named.
 - `skipPathPattern` on rules — scopes a rule away from paths where the pattern is expected. Used by L1-040 so test suites can pin testnet values without being flagged.
 - `contextRequired: 'x402'` for negative checks, so L1-047 stays silent in repositories that take no payments.
 - 13 fixtures under `death-by-mcp/fixtures-x402/` and 20 regression assertions, including two that assert the ruleset stays silent outside a payment surface.

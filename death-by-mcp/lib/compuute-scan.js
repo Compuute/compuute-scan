@@ -1301,8 +1301,10 @@ const L1_X402_RULES = [
       'PATTERN MATCH — a signed x402 payment payload is a bearer credential. Nothing in the ' +
       'signature stops the same payload being presented again unless the service tracks the nonce ' +
       'and enforces the validAfter/validBefore window. Without that, one real payment buys ' +
-      'unlimited calls, and the agent operator never sees a second charge. The x402 protocol does ' +
-      'not solve this for you: no public protocol-level audit addresses replay as of this release.',
+      'unlimited calls, and the agent operator never sees a second charge. This is measured, not ' +
+      'theoretical: academic testing against live x402 endpoints produced 248 grants from a single ' +
+      'payment where the server did not record the payment id atomically before releasing the ' +
+      'resource (arXiv 2605.11781, Attack II).',
     recommendation:
       'Persist each accepted nonce with its expiry and reject repeats atomically (a conditional ' +
       'write, not read-then-write). Enforce validAfter/validBefore against server time with a ' +
@@ -1396,6 +1398,35 @@ const L1_X402_RULES = [
   },
 ];
 
+const L1_X402_SPEND_CONTROL_RULE = {
+  id: 'L1-048',
+  title: 'x402 SDK spend controls explicitly disabled',
+  layer: 'L1',
+  severity: 'critical',
+  owasp: 'A04:2021 Insecure Design',
+  cwe: 'CWE-770',
+  nis2: 'Art. 21(2)(e) — Secure development',
+  dora: 'Art. 9 — Protection and prevention',
+  description:
+    'The x402 client SDKs gained a default spending policy in 2.23.0 — a per-payment cap and a ' +
+    'stablecoin allowlist — after a review found the earlier default would accept whatever a ' +
+    'server asked for, up to the wallet balance. Setting spendControls to false turns that policy ' +
+    'off and restores the behaviour the cap was added to prevent. A custom payment selector that ' +
+    'bypasses the policy layer has the same effect.',
+  recommendation:
+    'Leave spend controls on. If the default cap is too low for the workload, raise it through a ' +
+    'registered policy (registerPolicy / register_policy) that still rejects amounts above a fixed ' +
+    'limit, rather than disabling the policy layer. Fund agent wallets with short-term working ' +
+    'balances only, so the cap is not the sole control.',
+  test: (line) => {
+    if (isComment(line)) return false;
+    return /spend[_-]?[Cc]ontrols\s*[:=]\s*(false|False|0)\b/.test(line);
+  },
+  contextCheck: X402_CONTEXT_CHECK,
+};
+
+L1_X402_RULES.push(L1_X402_SPEND_CONTROL_RULE);
+
 // Negative check — fires when the pattern is absent from the whole codebase.
 // Gated on x402 context so it stays silent in repositories that take no payments.
 const L1_X402_NEGATIVE_RULES = [
@@ -1417,7 +1448,9 @@ const L1_X402_NEGATIVE_RULES = [
     recommendation:
       'Define an explicit per-request maximum and a rolling per-period budget, assert every quote ' +
       'and every outbound payment against both, and fail closed when either is exceeded. Keep the ' +
-      'cap in configuration that is reviewed, not in the call site.',
+      'cap in configuration that is reviewed, not in the call site. On the x402 client SDKs from ' +
+      '2.23.0 a default per-payment cap and stablecoin allowlist exist — check that nothing has ' +
+      'turned them off (see L1-048) before treating the default as sufficient.',
     // maxAmountRequired is the x402 quote field, not a cap — excluded deliberately.
     pattern: /(MAX_(PAYMENT|AMOUNT|SPEND|USDC)|maxAmount(?!Required)|max_amount|spendCap|spend_cap|spendingLimit|spending_limit|paymentBudget|payment_budget)/i,
     contextRequired: 'x402',
@@ -1783,6 +1816,30 @@ const KNOWN_CVES = {
   ],
   'body-parser': [
     { below: '1.20.3', cve: 'CVE-2024-45590', severity: 'high', title: 'Denial of service' },
+  ],
+
+  // x402 agentic-payment SDKs (npm)
+  //
+  // These have no CVE identifiers. The x402 Foundation shipped the fixes on
+  // 2026-08-18 without security advisories, and the changelogs do not label
+  // them as security fixes — so `npm audit` and the PyPI index do not flag the
+  // vulnerable releases. Source: V12 review published 2026-10-22 via Cloud
+  // Security Alliance (25 findings, 3 critical). Version comparison is the only
+  // way to detect these. See docs/x402-coverage.md.
+  '@x402/fetch': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-01 (no CVE assigned)', severity: 'critical', title: 'Uncapped spending — client accepts the first payment option offered, so a hostile server can request the wallet balance' },
+  ],
+  '@x402/axios': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-01 (no CVE assigned)', severity: 'critical', title: 'Uncapped spending — client accepts the first payment option offered, so a hostile server can request the wallet balance' },
+  ],
+  '@x402/svm': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-02 (no CVE assigned)', severity: 'critical', title: 'Complete payment bypass — Solana facilitator does not check the instruction-type byte, so ApproveChecked passes as TransferChecked (affects 2.0.0-2.22.0)' },
+  ],
+  '@x402/extensions': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-03 (no CVE assigned)', severity: 'critical', title: 'Cross-site signature — Sign-In-With-X signs SIWE domain and URI from the server 402 response without checking them against the contacted site' },
+  ],
+  '@x402/core': [
+    { below: '2.27.0', cve: 'V12-CSA-2026-04 (no CVE assigned)', severity: 'high', title: 'Payment bypass in the core policy layer' },
   ],
 
   // PyPI

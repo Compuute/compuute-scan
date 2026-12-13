@@ -1134,6 +1134,8 @@ if (require('fs').existsSync(X402_FIXTURE_DIR)) {
     x402Hits('L1-045', 'positive-requirements-from-request.js').length > 0);
   assert('L1-046 flags required body on a payment-gated route',
     x402Hits('L1-046', 'positive-required-body.py').length > 0);
+  assert('L1-048 flags spendControls: false',
+    x402Hits('L1-048', 'positive-spend-controls-off.js').length > 0);
 
   // Severity — payment-bypass and replay are financial loss, not advisory
   assert('L1-039 is critical (settlement oracle trust)',
@@ -1150,21 +1152,49 @@ if (require('fs').existsSync(X402_FIXTURE_DIR)) {
     x402Hits('L1-043', 'negative-settle-awaited.js').length === 0);
   assert('L1-046 clean when the body is Optional',
     x402Hits('L1-046', 'negative-optional-body.py').length === 0);
+  assert('L1-048 clean when spend controls stay on',
+    x402Hits('L1-048', 'negative-spend-controls-on.js').length === 0);
   assert('x402 rules ignore commented-out payment code',
     x402Findings.filter(f => f.file && f.file.endsWith('negative-comment.js')
-      && /^L1-0(39|4[0-6])$/.test(f.id)).length === 0);
+      && /^L1-0(39|4[0-8])$/.test(f.id)).length === 0);
 
   // Context gate — the same verbs outside a payment surface must not fire
   assert('x402 rules do not fire outside an x402 file',
     x402Findings.filter(f => f.file && f.file.endsWith('negative-no-x402-context.js')
-      && /^L1-0(39|4[0-6])$/.test(f.id)).length === 0);
+      && /^L1-0(39|4[0-8])$/.test(f.id)).length === 0);
 
-  // Negative check — no spend cap anywhere in the fixture set
-  assert('L1-047 fires when no spend cap exists in x402 code',
-    x402Findings.some(f => f.id === 'L1-047'));
+  // Negative check — the fixture set now contains a registered cap
+  // (negative-spend-controls-on.js), so L1-047 must stay quiet here
+  assert('L1-047 silent when a spend cap exists somewhere in the codebase',
+    !x402Findings.some(f => f.id === 'L1-047'));
 } else {
   assert('x402 fixtures directory present', false);
 }
+
+// L1-047 fires on x402 code with no cap anywhere
+const CAPLESS_DIR = '/tmp/compuute-x402-capless-' + Date.now();
+require('fs').mkdirSync(CAPLESS_DIR, { recursive: true });
+require('fs').writeFileSync(require('path').join(CAPLESS_DIR, 'pay.js'),
+  'const { facilitator } = require("./facilitator");\n'
+  + 'async function gate(paymentPayload) {\n'
+  + '  const r = await facilitator.verify(paymentPayload);\n'
+  + '  return r.isValid;\n'
+  + '}\nmodule.exports = { gate };\n');
+const CAPLESS_OUT = '/tmp/compuute-x402-capless-scan.json';
+try {
+  require('child_process').execFileSync('node', [
+    require('path').join(__dirname, '..', 'compuute-scan.js'),
+    CAPLESS_DIR, '--json', '--output', CAPLESS_OUT,
+  ], { stdio: 'pipe', timeout: 15000 });
+} catch { /* nonzero exit on findings is OK */ }
+let caplessFindings = [];
+try {
+  caplessFindings = JSON.parse(require('fs').readFileSync(CAPLESS_OUT, 'utf-8')).findings || [];
+} catch { caplessFindings = []; }
+assert('L1-047 fires on x402 code with no spend cap',
+  caplessFindings.some(f => f.id === 'L1-047'));
+try { require('fs').rmSync(CAPLESS_DIR, { recursive: true }); } catch {}
+try { require('fs').unlinkSync(CAPLESS_OUT); } catch {}
 
 // L1-047 must stay silent in a codebase that takes no payments
 const NOX402_DIR = '/tmp/compuute-nox402-' + Date.now();
@@ -1185,7 +1215,7 @@ try {
 assert('L1-047 silent in a repo with no x402 surface',
   !noX402Findings.some(f => f.id === 'L1-047'));
 assert('x402 ruleset silent in a repo with no x402 surface',
-  !noX402Findings.some(f => /^L1-0(39|4[0-7])$/.test(f.id)));
+  !noX402Findings.some(f => /^L1-0(39|4[0-8])$/.test(f.id)));
 try { require('fs').rmSync(NOX402_DIR, { recursive: true }); } catch {}
 try { require('fs').unlinkSync(NOX402_OUT); } catch {}
 

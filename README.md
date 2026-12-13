@@ -63,7 +63,7 @@ docker compose build
 
 ### Open Source Rules (L0 + L1)
 
-**45 per-file rules + 3 negative rules + 3 dependency checks** covering code execution, sandboxing, discovery, supply chain, and the x402 agentic-payment surface:
+**46 per-file rules + 3 negative rules + 3 dependency checks** covering code execution, sandboxing, discovery, supply chain, and the x402 agentic-payment surface:
 
 | Category | Examples |
 |----------|----------|
@@ -79,10 +79,10 @@ docker compose build
 | **Insecure random** | `Math.random()`, `random.choices()`, `rand.Intn()` for security contexts |
 | **Template injection** | Go `text/template` for HTML output |
 | **Security headers** | Missing helmet/secure-headers middleware |
-| **Known CVEs (offline)** | 40+ top npm/PyPI/Go packages with curated vulnerable version ranges |
+| **Known CVEs (offline)** | 40+ top npm/PyPI/Go packages with curated vulnerable version ranges, plus the x402 SDK releases that `npm audit` does not flag because their fixes shipped without advisories |
 | **Dependency age** | Packages two or more major versions behind current |
 | **License compliance** | Copyleft licenses (GPL, AGPL, LGPL, SSPL) in `node_modules` |
-| **x402 payment surface** | Unpinned facilitator, testnet leakage into production quotes, amount precision, `X-Payment` decoding, unawaited settlement, payment replay, request-controlled payment requirements, payment-gate ordering, missing spend cap |
+| **x402 payment surface** | Unpinned facilitator, testnet leakage into production quotes, amount precision, `X-Payment` decoding, unawaited settlement, payment replay, request-controlled payment requirements, payment-gate ordering, missing or disabled spend caps — mapped to the public record in [docs/x402-coverage.md](docs/x402-coverage.md) |
 | **Discovery** | Transport detection, tool inventory, dependency pinning across 8 package managers |
 
 ### Language-Specific Rules
