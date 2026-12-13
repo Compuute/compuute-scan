@@ -236,8 +236,23 @@ function findFunctionBounds(lines, lineIdx) {
   // Python: indent-based
   if (/^\s*(?:async\s+)?def\s+/.test(funcLine)) {
     const defIndent = funcLine.match(/^(\s*)/)[1].length;
-    let funcEnd = funcStart;
-    for (let i = funcStart + 1; i < lines.length; i++) {
+
+    // Skip past a signature that wraps across lines. Its closing `):` sits at
+    // the def's own indent, so without this the indent scan below stops right
+    // there and the function appears to be four lines long — guards further
+    // down are never seen. Affects every Python rule with guards.
+    let bodyStart = funcStart;
+    let depth = 0;
+    for (let i = funcStart; i < lines.length; i++) {
+      for (const ch of lines[i]) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+      }
+      if (depth <= 0) { bodyStart = i; break; }
+    }
+
+    let funcEnd = bodyStart;
+    for (let i = bodyStart + 1; i < lines.length; i++) {
       const trimmed = lines[i].trim();
       if (trimmed === '' || trimmed.startsWith('#')) { funcEnd = i; continue; }
       const indent = lines[i].match(/^(\s*)/)[1].length;
@@ -1273,7 +1288,7 @@ const L1_X402_RULES = [
       if (isComment(line)) return false;
       // Lowercase call sites only — SettleResponse(...) in a type annotation
       // or a docstring is not a settlement call
-      if (!/(?:^|[^A-Za-z0-9])settle[a-z_]*\s*\(/.test(line)) return false;
+      if (!/(?:^|[^A-Za-z0-9_])settle[a-z_]*\(/.test(line)) return false;
       // Definitions and imports, not call sites
       if (/^\s*(async\s+)?(def|function|fn|func)\s/.test(line)) return false;
       if (/^\s*(export\s+)?(const|let|var)\s+\w*settle\w*\s*=/i.test(line)) return false;
@@ -1323,6 +1338,7 @@ const L1_X402_RULES = [
       /\breplay\b/i,
       /usedNonces|used_nonces|seenNonces|seen_nonces|idempotenc/i,
       /\bexpir|\bdeadline\b|\bttl\b/i,
+      /\bclaim\w*\s*\(|payment_guard|paymentGuard|replay_guard/i,
     ],
     contextCheck: X402_CONTEXT_CHECK,
   },
@@ -1378,7 +1394,7 @@ const L1_X402_RULES = [
     multiLineTest: (lines, i) => {
       const line = lines[i];
       if (/^\s*#/.test(line)) return false;
-      if (!/^\s*(async\s+)?def\s+\w*(pay|paid|x402)\w*\s*\(/i.test(line)) return false;
+      if (!/^\s*async\s+def\s+\w*(pay|paid|x402)\w*\s*\(/i.test(line)) return false;
       // Gather the signature (may wrap across lines)
       let sig = '';
       for (let j = i; j < Math.min(i + 8, lines.length); j++) {
@@ -1452,7 +1468,7 @@ const L1_X402_NEGATIVE_RULES = [
       '2.23.0 a default per-payment cap and stablecoin allowlist exist — check that nothing has ' +
       'turned them off (see L1-048) before treating the default as sufficient.',
     // maxAmountRequired is the x402 quote field, not a cap — excluded deliberately.
-    pattern: /(MAX_(PAYMENT|AMOUNT|SPEND|USDC)|maxAmount(?!Required)|max_amount|spendCap|spend_cap|spendingLimit|spending_limit|paymentBudget|payment_budget)/i,
+    pattern: /(MAX_(PAYMENT|AMOUNT|SPEND|USDC|PRICE)|maxAmount(?!Required)|max_amount|maxPrice|max_price|spendCap|spend_cap|spendingLimit|spending_limit|paymentBudget|payment_budget)/i,
     contextRequired: 'x402',
   },
 ];

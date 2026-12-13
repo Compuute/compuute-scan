@@ -351,8 +351,18 @@ function findFunctionBounds(lines, lineIdx) {
   const funcLine = lines[funcStart];
   if (/^\s*(?:async\s+)?def\s+/.test(funcLine)) {
     const defIndent = funcLine.match(/^(\s*)/)[1].length;
-    let funcEnd = funcStart;
-    for (let i = funcStart + 1; i < lines.length; i++) {
+    // mirrors src/guards.js: skip a signature that wraps across lines
+    let bodyStart = funcStart;
+    let depth = 0;
+    for (let i = funcStart; i < lines.length; i++) {
+      for (const ch of lines[i]) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+      }
+      if (depth <= 0) { bodyStart = i; break; }
+    }
+    let funcEnd = bodyStart;
+    for (let i = bodyStart + 1; i < lines.length; i++) {
       const trimmed = lines[i].trim();
       if (trimmed === '' || trimmed.startsWith('#')) { funcEnd = i; continue; }
       const indent = lines[i].match(/^(\s*)/)[1].length;
@@ -437,6 +447,26 @@ const arrowBounds = findFunctionBounds(arrowFunc, 2);
 assert('Arrow func: detected bounds', arrowBounds !== null);
 assert('Arrow func: start at line 0', arrowBounds && arrowBounds.start === 0);
 assert('Arrow func: end at line 3', arrowBounds && arrowBounds.end === 3);
+
+// Python function with a signature wrapped across lines — the closing "):"
+// sits at the def's own indent, which used to truncate the bounds there
+const pyWrapped = [
+  'async def handler(',                    // 0
+  '    payload: Request | None = None,',   // 1
+  '    header: str | None = None,',        // 2
+  '):',                                    // 3
+  '    verify(payload)',                   // 4
+  '    claim_payment(payload)',            // 5
+  '    return 200',                        // 6
+  '',                                      // 7
+  'def other():',                          // 8
+  '    pass',                              // 9
+];
+const pyWrappedBounds = findFunctionBounds(pyWrapped, 4);
+assert('Python wrapped signature: bounds reach the body',
+  pyWrappedBounds !== null && pyWrappedBounds.end >= 6);
+assert('Python wrapped signature: guard below the match is found',
+  checkGuard(pyWrapped, 4, [/\bclaim\w*\s*\(/]).mitigated === true);
 
 // No function context (top-level code)
 const topLevel = [
