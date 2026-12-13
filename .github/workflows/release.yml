@@ -14,11 +14,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use Node.js 22
+      # Trusted publishing (OIDC) needs npm >= 11.5.1 and Node >= 22.14;
+      # Node 24 ships a compatible npm. No NPM_TOKEN secret is used.
+      - name: Use Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
+
+      - name: Check npm version for trusted publishing
+        run: |
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm >= 11.5.1 required'); process.exit(1) }" "$(npm --version)"
+
+      - name: Tag matches package.json version
+        run: |
+          PKG="v$(node -p "require('./package.json').version")"
+          test "$PKG" = "${{ github.event.release.tag_name }}" || { echo "::error::Release tag ${{ github.event.release.tag_name }} != package.json $PKG"; exit 1; }
 
       - name: Integrity verification
         run: node verify-integrity.js --audit-only
@@ -32,7 +44,7 @@ jobs:
       - name: Print SHA-256 for release notes
         run: sha256sum compuute-scan.js
 
+      # Authenticates through the npmjs.com trusted-publisher entry for this
+      # repo + workflow file; provenance is attached automatically.
       - name: Publish to npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
