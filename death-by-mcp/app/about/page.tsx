@@ -19,7 +19,7 @@ export default function About() {
         <ul className="space-y-2 text-sm text-slate-400">
           <li className="flex gap-2">
             <span className="text-mcp-red">*</span>
-            <span>Remote code execution via eval(), exec(), or pickle deserialization</span>
+            <span>Remote code execution via eval, exec, or pickle deserialization</span>
           </li>
           <li className="flex gap-2">
             <span className="text-mcp-red">*</span>

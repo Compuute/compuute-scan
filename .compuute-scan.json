@@ -1,0 +1,13 @@
+{
+  "_comment": "Self-scan config for the CI gate. Two kinds of file are excluded, and nothing else: rule definitions, which must contain the dangerous patterns as string literals in order to detect them, and test fixtures, which are deliberately vulnerable by design. Everything that actually executes — the engine, discovery, dependency checks, the walker, the web app, the scripts — stays gated, so a critical finding there still fails the build. See docs/scan-self-triage.md.",
+  "ignore": [
+    "compuute-scan.js",
+    "src/rules-l1.js",
+    "src/rules-x402.js",
+    "src/rules-l2l4.js",
+    "death-by-mcp/lib/compuute-scan.js",
+    "death-by-mcp/test.js",
+    "death-by-mcp/fixtures-x402/**",
+    "death-by-mcp/fixtures-l1-038/**"
+  ]
+}

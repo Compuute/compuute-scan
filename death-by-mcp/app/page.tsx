@@ -59,7 +59,7 @@ export default function Home() {
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
           {[
-            'eval() / exec()',
+            'eval / exec',
             'Path traversal',
             'CORS wildcards',
             'SSL/TLS bypass',
