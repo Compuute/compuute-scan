@@ -1089,6 +1089,73 @@ if (require('fs').existsSync(L1_038_FIXTURE_DIR)) {
 }
 
 // ─────────────────────────────────────────────
+// L1-039 — interpreter inline-code execution (regression tests)
+// ─────────────────────────────────────────────
+
+console.log('\n=== L1-039 Interpreter Inline Code ===');
+
+const L1_039_FIXTURE_DIR = require('path').join(__dirname, 'fixtures-l1-039');
+const L1_039_OUT = require('path').join(__dirname, 'fixtures-l1-039-scan.json');
+let l1039Result = null;
+
+function findL1_039Findings(file) {
+  if (!l1039Result) {
+    try {
+      require('child_process').execFileSync('node', [
+        require('path').join(__dirname, '..', 'compuute-scan.js'),
+        L1_039_FIXTURE_DIR,
+        '--json',
+        '--output', L1_039_OUT,
+      ], { stdio: 'pipe', timeout: 15000 });
+    } catch { /* nonzero exit on findings is OK */ }
+    l1039Result = JSON.parse(require('fs').readFileSync(L1_039_OUT, 'utf-8'));
+  }
+  return (l1039Result.findings || []).filter(f => f.id === 'L1-039' && f.file && f.file.endsWith(file));
+}
+
+if (require('fs').existsSync(L1_039_FIXTURE_DIR)) {
+  // Positive — should flag
+  assert('L1-039 flags sys.executable -c with variable (multi-line asyncio call)',
+    findL1_039Findings('positive-python-asyncio.py').length > 0);
+  assert('L1-039 flags ["python3", "-c", user_code]',
+    findL1_039Findings('positive-python-list.py').length > 0);
+  assert('L1-039 flags spawn node -e with variable',
+    findL1_039Findings('positive-node-eval.js').length > 0);
+  assert('L1-039 flags bash -c with template literal',
+    findL1_039Findings('positive-bash-template.ts').length > 0);
+
+  // Negative — should NOT flag
+  assert('L1-039 ignores interpreter -c with a fixed literal',
+    findL1_039Findings('negative-literal.py').length === 0);
+  assert('L1-039 ignores interpreter running a script file',
+    findL1_039Findings('negative-script-file.js').length === 0);
+  assert('L1-039 ignores call inside a comment',
+    findL1_039Findings('negative-comment.js').length === 0);
+  assert('L1-039 ignores an ALL_CAPS module constant',
+    findL1_039Findings('negative-constant.py').length === 0);
+} else {
+  assert('L1-039 fixtures directory present', false);
+}
+
+// ─────────────────────────────────────────────
+// Piped stdout is not truncated (regression: process.exit dropped data > 64 KB)
+// ─────────────────────────────────────────────
+
+console.log('\n=== Piped JSON output ===');
+{
+  let piped = '';
+  try {
+    piped = require('child_process').execFileSync('node', [
+      require('path').join(__dirname, '..', 'compuute-scan.js'), __dirname, '--json',
+    ], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 30000 }).toString();
+  } catch (e) { piped = e.stdout ? e.stdout.toString() : ''; }
+  let ok = false;
+  try { JSON.parse(piped); ok = true; } catch { ok = false; }
+  assert('Piped --json output is larger than 64 KB (fixture sanity)', piped.length > 65536);
+  assert('Piped --json output parses as complete JSON', ok);
+}
+
+// ─────────────────────────────────────────────
 // Summary
 // ─────────────────────────────────────────────
 

@@ -7,4 +7,5 @@ test-repos/
 .secrets
 .nightly-work/
 fixtures-l1-038-scan.json
+fixtures-l1-039-scan.json
 reports/nightly-batch-*/

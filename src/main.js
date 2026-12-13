@@ -110,7 +110,7 @@ function main() {
   // Upgrade notice (stderr so it doesn't pollute report output)
   if (!opts.json && !opts.sarif) {
     console.error('');
-    console.error('L0-L1 scan complete. For knowledge graph-driven L2-L4 analysis + compliance mapping:');
+    console.error('L0-L1 scan complete. For a manual L2-L4 review + compliance mapping:');
     console.error('  https://compuute.se/audit');
   }
 
@@ -121,12 +121,15 @@ function main() {
       const hasFindings = findings.some(f => SEVERITY_ORDER[f.severity] <= threshold);
       if (hasFindings) {
         console.error(`\nFindings at or above "${opts.failOnSeverity}" severity detected — exiting with code 1.`);
-        process.exit(1);
+        // Set exitCode instead of calling process.exit(): exit() can drop
+        // buffered stdout when output is piped (truncates at 64 KB).
+        process.exitCode = 1;
+        return;
       }
     }
   }
 
-  process.exit(0);
+  process.exitCode = 0;
 }
 
 main();

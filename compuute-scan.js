@@ -1029,6 +1029,43 @@ const L1_RULES = [
       /shell\s*:\s*false/,
     ],
   },
+  {
+    id: 'L1-039',
+    title: 'Interpreter executes inline code from a variable (python -c, node -e, sh -c)',
+    layer: 'L1',
+    severity: 'high',
+    owasp: 'A03:2021 Injection',
+    cwe: 'CWE-94',
+    capec: 'CAPEC-242',
+    nis2: 'Art. 21(2)(e) — Secure development',
+    description:
+      'PATTERN MATCH — this rule reads syntax, not data provenance. An interpreter ' +
+      '(sys.executable/python, node/process.execPath, sh/bash) is started with an inline-code ' +
+      'flag (-c, -e, --eval, -p) followed by a non-literal argument. If that argument derives ' +
+      'from a tool call, this is arbitrary code execution equivalent to eval(), and passing ' +
+      'arguments as an array does NOT mitigate it. Common false-positive contexts: test ' +
+      'harnesses and build scripts that pass internal constants.',
+    recommendation:
+      'Do not run model- or user-supplied code. If code execution is the feature, run it in an ' +
+      'isolated sandbox (container or microVM with no credentials, no network and a time limit) ' +
+      'and require human approval for the tool. Otherwise write the code to a reviewed script ' +
+      'file and pass only validated data as arguments.',
+    test: (line) => {
+      if (/^\s*\/\//.test(line) || /^\s*\*/.test(line) || /^\s*\/\*/.test(line) || /^\s*#/.test(line)) return false;
+      // interpreter, optional '[', the inline-code flag, then a non-literal argument
+      // (identifier, f-string or template literal with interpolation)
+      const inline =
+        /(?:\bsys\.executable\b|\bprocess\.execPath\b|['"`](?:python(?:3(?:\.\d+)?)?|node|sh|bash|zsh)['"`])\s*,\s*\[?\s*['"`](?:-c|-e|--eval|-p|--print)['"`]\s*,\s*(?:[A-Za-z_$][\w$.]*\s*(?:[,)\]]|$)|f['"]|`[^`]*\$\{)/;
+      const m = inline.exec(line);
+      if (!m) return false;
+      // ALL_CAPS identifiers (FIRST_PY, self._STAT_PY) are module constants,
+      // not tool input: skip them to cut test/infra noise.
+      const arg = (line.slice(m.index).match(/['"`](?:-c|-e|--eval|-p|--print)['"`]\s*,\s*([A-Za-z_$][\w$.]*)/) || [])[1];
+      if (arg && /^(?:[\w$]+\.)*_?[A-Z][A-Z0-9_]*$/.test(arg)) return false;
+      return true;
+    },
+    guards: [],
+  },
 ];
 
 // Negative check rules for L1 (whole-codebase checks)
@@ -2218,7 +2255,7 @@ function main() {
   // Upgrade notice (stderr so it doesn't pollute report output)
   if (!opts.json && !opts.sarif) {
     console.error('');
-    console.error('L0-L1 scan complete. For knowledge graph-driven L2-L4 analysis + compliance mapping:');
+    console.error('L0-L1 scan complete. For a manual L2-L4 review + compliance mapping:');
     console.error('  https://compuute.se/audit');
   }
 
@@ -2229,12 +2266,15 @@ function main() {
       const hasFindings = findings.some(f => SEVERITY_ORDER[f.severity] <= threshold);
       if (hasFindings) {
         console.error(`\nFindings at or above "${opts.failOnSeverity}" severity detected — exiting with code 1.`);
-        process.exit(1);
+        // Set exitCode instead of calling process.exit(): exit() can drop
+        // buffered stdout when output is piped (truncates at 64 KB).
+        process.exitCode = 1;
+        return;
       }
     }
   }
 
-  process.exit(0);
+  process.exitCode = 0;
 }
 
 main();
