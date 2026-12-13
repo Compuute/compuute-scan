@@ -535,21 +535,31 @@ assert('L1-001: eval(req.body.code) triggers', testL1_001('const r = eval(req.bo
 assert('L1-001: eval("literal") safe', !testL1_001('eval("2+2")'));
 assert('L1-001: // eval(x) in comment safe', !testL1_001('// eval(x)'));
 
-// L1-002: Shell command execution
-function testL1_002(line) {
-  if (/^\s*\/\//.test(line) || /^\s*\*/.test(line) || /^\s*#/.test(line)) return false;
-  if (/\.exec\s*\(/.test(line)) {
-    if (/\bexec\s*\(/.test(line) && !/\w\.exec\s*\(/.test(line)) return true;
-    return false;
-  }
-  if (/\bexecSync\s*\(/.test(line)) return true;
-  if (/\bspawn\s*\(/.test(line) && /['"`]/.test(line)) return true;
-  return false;
-}
+// L1-002: Shell command execution — tested against the real rule in src/
+const L1_002_RULE = require('vm').runInNewContext(
+  require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'rules-l1.js'), 'utf-8') + ';L1_RULES'
+).find(r => r.id === 'L1-002');
+function testL1_002(line) { return L1_002_RULE.test(line); }
 assert('L1-002: execSync("cmd") triggers', testL1_002('execSync("ls -la")'));
 assert('L1-002: spawn("sh") triggers', testL1_002('spawn("sh", ["-c"])'));
 assert('L1-002: regex.exec(str) safe', !testL1_002('const m = re.exec(str)'));
 assert('L1-002: // execSync in comment safe', !testL1_002('// execSync("cmd")'));
+assert('L1-002: regex literal .exec() safe', !testL1_002('const match = /^src\\/([^/]+)\\//.exec(file);'));
+assert('L1-002: new RegExp().exec() safe', !testL1_002('const m = new RegExp(`^${key}`).exec(text);'));
+assert('L1-002: query .exec() safe', !testL1_002('const docs = await Model.find().exec();'));
+assert('L1-002: spawn fixed command + array args safe', !testL1_002('const r = spawn("uv", args, { cwd: dir });'));
+assert('L1-002: spawn with shell: true triggers', testL1_002('spawn("git", [x], { shell: true })'));
+assert('L1-002: spawn(variable, array) without shell is not shell execution', !testL1_002('spawn(cmd, args)'));
+assert('L1-002: Python def exec(self) safe', !testL1_002('    def exec(self, command: str):'));
+assert('L1-002: Rust fn exec safe', !testL1_002('pub async fn exec(&self, line: &str) -> Result<String> {'));
+assert('L1-002: Python exec(code) builtin triggers', testL1_002('exec(user_code, namespace)'));
+assert('L1-002: child_process.exec(cmd) triggers', testL1_002('child_process.exec(cmd)'));
+assert('L1-002: cp.execSync(template) triggers', testL1_002('cp.execSync(`rm ${f}`)'));
+assert('L1-002: require("child_process").exec triggers', testL1_002('require("child_process").exec(c)'));
+assert('L1-002: bare exec(template) triggers', testL1_002('exec(`ls ${dir}`, cb)'));
+assert('L1-002: Rust tokio::spawn safe', !testL1_002('let h = tokio::spawn(async move {'));
+assert('L1-002: spawn(async ...) closure safe', !testL1_002('runtime.spawn(async () => {'));
+assert('L1-002: /** exec() */ doc comment safe', !testL1_002('/** exec() processes get only PATH */'));
 
 // L1-003: Python subprocess shell=True
 function testL1_003(line) {

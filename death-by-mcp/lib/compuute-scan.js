@@ -333,20 +333,26 @@ const L1_RULES = [
     severity: 'critical',
     owasp: 'A03:2021 Injection',
     nis2: 'Art. 21(2)(e) — Secure development',
-    description: 'exec/execSync/spawn can execute arbitrary shell commands. Use execFile with explicit arguments instead.',
-    recommendation: 'Use child_process.execFile() or spawn() with an argument array (no shell interpolation). Never pass user input to exec(). NOTE: passing arguments separately does NOT mitigate injection when the spawned binary is itself a package runner (npx, pnpx, yarn dlx, bunx) — the runner interprets flags like -c, --package=, -p to load attacker-controlled code. See L1-038.',
+    description: 'exec/execSync run their argument through a shell; spawn does too when shell: true is set, when the command is itself a shell, or when the command is an interpolated string. This rule reads syntax: whether the input is attacker-controlled needs triage.',
+    recommendation: 'Use child_process.execFile() or spawn() with a fixed command and an argument array (no shell interpolation). Never pass user input to exec(). NOTE: passing arguments separately does NOT mitigate injection when the spawned binary is itself a package runner (npx, pnpx, yarn dlx, bunx) — the runner interprets flags like -c, --package=, -p to load attacker-controlled code. See L1-038.',
     test: (line) => {
-      if (/^\s*\/\//.test(line) || /^\s*\*/.test(line) || /^\s*#/.test(line)) return false;
-      // Exclude regex.exec(), mongoose .exec(), promise .exec(), query.exec()
-      if (/\.exec\s*\(/.test(line)) {
-        // Only flag child_process exec patterns
-        if (/\bexec\s*\(/.test(line) && !/\w\.exec\s*\(/.test(line)) return true;
-        return false;
-      }
-      if (/\bexecSync\s*\(/.test(line)) return true;
-      if (/\bspawn\s*\(/.test(line) && /['"`]/.test(line)) {
-        // spawn with string arg (not array)
-        return true;
+      if (/^\s*\/\//.test(line) || /^\s*\/?\*/.test(line) || /^\s*#/.test(line)) return false;
+      // child_process.exec / cp.exec / require('child_process').exec
+      if (/\b(?:child_process|childProcess|cp)\s*\.\s*exec(?:Sync)?\s*\(/.test(line)) return true;
+      if (/require\(\s*['"](?:node:)?child_process['"]\s*\)\s*\.\s*exec(?:Sync)?\s*\(/.test(line)) return true;
+      // Bare exec()/execSync() (destructured import, Python exec builtin). Any other
+      // `.exec(` or `::exec(` is a method on another object (RegExp, mongoose query,
+      // Rust Command) and is not shell execution.
+      if (/(?:^|[^.:\w$])exec(?:Sync)?\s*\(/.test(line) &&
+          !/\b(?:fn|def|function|async)\s+exec(?:Sync)?\s*\(/.test(line) &&   // a definition, not a call
+          !/(?:^|[^.:\w$])exec(?:Sync)?\s*\(\s*&/.test(line)) return true;    // Rust borrow: local helper
+      // spawn/spawnSync (JS): argument-array form without a shell is the recommended
+      // pattern and is not shell execution, even with a variable command. Flag only
+      // when a shell is involved. `::spawn(` (Rust tokio/thread) is unrelated.
+      if (/(?:^|[^.:\w$]|\b(?:child_process|childProcess|cp)\s*\.\s*)spawn(?:Sync)?\s*\(/.test(line)) {
+        if (/shell\s*:\s*true/.test(line)) return true;
+        if (/spawn(?:Sync)?\s*\(\s*['"`](?:sh|bash|zsh|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)['"`]/.test(line)) return true;
+        if (/spawn(?:Sync)?\s*\(\s*`[^`]*\$\{/.test(line)) return true;            // interpolated command
       }
       return false;
     },
