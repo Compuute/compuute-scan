@@ -727,6 +727,37 @@ const L1_RULES = [
       /shell\s*:\s*false/,
     ],
   },
+  {
+    id: 'L1-039',
+    title: 'Interpreter executes inline code from a variable (python -c, node -e, sh -c)',
+    layer: 'L1',
+    severity: 'critical',
+    owasp: 'A03:2021 Injection',
+    cwe: 'CWE-94',
+    capec: 'CAPEC-242',
+    nis2: 'Art. 21(2)(e) — Secure development',
+    description:
+      'PATTERN MATCH — this rule reads syntax, not data provenance. An interpreter ' +
+      '(sys.executable/python, node/process.execPath, sh/bash) is started with an inline-code ' +
+      'flag (-c, -e, --eval, -p) followed by a non-literal argument. If that argument derives ' +
+      'from a tool call, this is arbitrary code execution equivalent to eval(), and passing ' +
+      'arguments as an array does NOT mitigate it. Common false-positive contexts: test ' +
+      'harnesses and build scripts that pass internal constants.',
+    recommendation:
+      'Do not run model- or user-supplied code. If code execution is the feature, run it in an ' +
+      'isolated sandbox (container or microVM with no credentials, no network and a time limit) ' +
+      'and require human approval for the tool. Otherwise write the code to a reviewed script ' +
+      'file and pass only validated data as arguments.',
+    test: (line) => {
+      if (/^\s*\/\//.test(line) || /^\s*\*/.test(line) || /^\s*\/\*/.test(line) || /^\s*#/.test(line)) return false;
+      // interpreter, optional '[', the inline-code flag, then a non-literal argument
+      // (identifier, f-string or template literal with interpolation)
+      const inline =
+        /(?:\bsys\.executable\b|\bprocess\.execPath\b|['"`](?:python(?:3(?:\.\d+)?)?|node|sh|bash|zsh)['"`])\s*,\s*\[?\s*['"`](?:-c|-e|--eval|-p|--print)['"`]\s*,\s*(?:[A-Za-z_$][\w$.]*\s*(?:[,)\]]|$)|f['"]|`[^`]*\$\{)/;
+      return inline.test(line);
+    },
+    guards: [],
+  },
 ];
 
 // Negative check rules for L1 (whole-codebase checks)
