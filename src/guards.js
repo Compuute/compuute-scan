@@ -38,8 +38,23 @@ function findFunctionBounds(lines, lineIdx) {
   // Python: indent-based
   if (/^\s*(?:async\s+)?def\s+/.test(funcLine)) {
     const defIndent = funcLine.match(/^(\s*)/)[1].length;
-    let funcEnd = funcStart;
-    for (let i = funcStart + 1; i < lines.length; i++) {
+
+    // Skip past a signature that wraps across lines. Its closing `):` sits at
+    // the def's own indent, so without this the indent scan below stops right
+    // there and the function appears to be four lines long — guards further
+    // down are never seen. Affects every Python rule with guards.
+    let bodyStart = funcStart;
+    let depth = 0;
+    for (let i = funcStart; i < lines.length; i++) {
+      for (const ch of lines[i]) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+      }
+      if (depth <= 0) { bodyStart = i; break; }
+    }
+
+    let funcEnd = bodyStart;
+    for (let i = bodyStart + 1; i < lines.length; i++) {
       const trimmed = lines[i].trim();
       if (trimmed === '' || trimmed.startsWith('#')) { funcEnd = i; continue; }
       const indent = lines[i].match(/^(\s*)/)[1].length;
