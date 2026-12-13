@@ -1136,6 +1136,24 @@ if (require('fs').existsSync(L1_039_FIXTURE_DIR)) {
 }
 
 // ─────────────────────────────────────────────
+// Piped stdout is not truncated (regression: process.exit dropped data > 64 KB)
+// ─────────────────────────────────────────────
+
+console.log('\n=== Piped JSON output ===');
+{
+  let piped = '';
+  try {
+    piped = require('child_process').execFileSync('node', [
+      require('path').join(__dirname, '..', 'compuute-scan.js'), __dirname, '--json',
+    ], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 30000 }).toString();
+  } catch (e) { piped = e.stdout ? e.stdout.toString() : ''; }
+  let ok = false;
+  try { JSON.parse(piped); ok = true; } catch { ok = false; }
+  assert('Piped --json output is larger than 64 KB (fixture sanity)', piped.length > 65536);
+  assert('Piped --json output parses as complete JSON', ok);
+}
+
+// ─────────────────────────────────────────────
 // Summary
 // ─────────────────────────────────────────────
 
