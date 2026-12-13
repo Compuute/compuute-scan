@@ -153,6 +153,21 @@ For client engagements, `scan.sh` provides a hardened workflow where scanned cod
 ./scan.sh clean mcp-server                                # Remove client code
 ```
 
+## Tool-Description Scan (audit workflow)
+
+compuute-scan reads code sinks. It has no rule for poisoned tool descriptions (instructions hidden in a tool's `description` that steer the calling agent). For audits, `scripts/audit/tool-description-scan.sh` covers that gap without starting the target server:
+
+1. Extracts tool definitions statically from JS/TS (`@babel/parser`) and Python (`ast`) source.
+2. Runs Cisco's [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) in offline `static` mode with its YARA rules (no API key, no calls to Cisco).
+
+```bash
+scripts/audit/tool-description-scan.sh ./path/to/mcp-server ./tool-scan-out
+```
+
+Helpers are installed into a temporary directory and removed afterwards; the CLI itself stays dependency-free. Versions are pinned in the script.
+
+Measured on 2026-12-13: a planted poisoned description was flagged (high: credential harvesting, prompt injection); 161 tool descriptions from modelcontextprotocol/servers, microsoft/azure-devops-mcp and cloudflare/mcp-server-cloudflare produced no hits. Extraction is best-effort: descriptions built at runtime are missed. Triage every hit manually.
+
 ## CLI Options
 
 ```
