@@ -1131,6 +1131,8 @@ if (require('fs').existsSync(L1_039_FIXTURE_DIR)) {
     findL1_039Findings('negative-script-file.js').length === 0);
   assert('L1-039 ignores call inside a comment',
     findL1_039Findings('negative-comment.js').length === 0);
+  assert('L1-039 ignores an ALL_CAPS module constant',
+    findL1_039Findings('negative-constant.py').length === 0);
 } else {
   assert('L1-039 fixtures directory present', false);
 }

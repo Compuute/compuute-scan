@@ -731,7 +731,7 @@ const L1_RULES = [
     id: 'L1-039',
     title: 'Interpreter executes inline code from a variable (python -c, node -e, sh -c)',
     layer: 'L1',
-    severity: 'critical',
+    severity: 'high',
     owasp: 'A03:2021 Injection',
     cwe: 'CWE-94',
     capec: 'CAPEC-242',
@@ -754,7 +754,13 @@ const L1_RULES = [
       // (identifier, f-string or template literal with interpolation)
       const inline =
         /(?:\bsys\.executable\b|\bprocess\.execPath\b|['"`](?:python(?:3(?:\.\d+)?)?|node|sh|bash|zsh)['"`])\s*,\s*\[?\s*['"`](?:-c|-e|--eval|-p|--print)['"`]\s*,\s*(?:[A-Za-z_$][\w$.]*\s*(?:[,)\]]|$)|f['"]|`[^`]*\$\{)/;
-      return inline.test(line);
+      const m = inline.exec(line);
+      if (!m) return false;
+      // ALL_CAPS identifiers (FIRST_PY, self._STAT_PY) are module constants,
+      // not tool input: skip them to cut test/infra noise.
+      const arg = (line.slice(m.index).match(/['"`](?:-c|-e|--eval|-p|--print)['"`]\s*,\s*([A-Za-z_$][\w$.]*)/) || [])[1];
+      if (arg && /^(?:[\w$]+\.)*_?[A-Z][A-Z0-9_]*$/.test(arg)) return false;
+      return true;
     },
     guards: [],
   },
