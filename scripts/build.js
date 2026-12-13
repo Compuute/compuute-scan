@@ -20,6 +20,7 @@ const MODULES = [
   'walker.js',
   'guards.js',
   'rules-l1.js',
+  'rules-x402.js',
   'rules-l2l4.js',
   'discovery.js',
   'dependency-checks.js',
@@ -29,7 +30,7 @@ const MODULES = [
 ];
 
 const HEADER = `#!/usr/bin/env node
-// compuute-scan v0.6.2 — MCP Server Security Scanner
+// compuute-scan v0.7.0 — MCP Server Security Scanner
 // Compuute AB | daniel@compuute.se
 // Zero external dependencies. Node.js built-ins only.
 //

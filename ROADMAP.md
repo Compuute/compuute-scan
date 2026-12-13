@@ -62,7 +62,7 @@ Based on ecosystem analysis (April 2026):
 ## Completed Milestones
 
 ### v0.1.0 — Initial Release
-- Core scanner with VIGIL 5-layer model
+- Core scanner with the 5-layer model
 - 20 rules (L1-L4)
 - Markdown output
 - Docker-isolated scanning workflow

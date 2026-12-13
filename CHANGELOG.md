@@ -2,6 +2,38 @@
 
 All notable changes to `compuute-scan` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] — 2026-12-13
+
+**Focus: the x402 agentic-payment surface. Nine rules covering what a scanner sees when an autonomous agent pays an endpoint directly.**
+
+MCP rules read a server that answers requests. These read a server that takes money for answering them, over an irreversible rail, from a counterparty that is software. The failure modes are not the same: a bypassed payment gate is a silent loss, not an exposure, and there is no chargeback behind it.
+
+The public record is thinner than the risk warrants, and awkward to consume: the x402 Foundation shipped fixes for three critical SDK flaws on 2026-08-18 without advisories, and the changelogs do not label them as security fixes — so `npm audit` and the PyPI index never flagged the vulnerable releases. Version comparison is the only detection path. [docs/x402-coverage.md](docs/x402-coverage.md) maps every rule here to the published findings, and names what is deliberately not covered.
+
+Every rule is gated on the file already referencing the x402 surface (`x402`, `X-Payment`, `paymentRequirements`, `payTo`, `facilitator`). Without that gate, tokens like `amount`, `verify` and `settle` would match ordinary billing code in every repository scanned.
+
+### Added
+
+- **L1-039 — x402 facilitator endpoint not pinned** (critical). The facilitator is the only party that tells the service whether a payment verified. Read from unvalidated env, or reached over plaintext HTTP, anyone who can set that value returns `isValid: true` for payments that never happened.
+- **L1-040 — Testnet payment network or facilitator in a non-test source file** (high). Base Sepolia constants outside test code. Mainnet USDC cannot verify against a testnet-only facilitator; a testnet asset on a mainnet route gives away resources for worthless tokens. Network, asset address and EIP-712 domain must be selected together — Base mainnet USDC signs as `"USD Coin"`, Base Sepolia USDC signs as `"USDC"`, and a mismatch surfaces as what looks like a bad API key.
+- **L1-041 — Payment amount built by interpolation or floating-point arithmetic** (high). x402 quotes atomic units as a decimal string. Floats lose precision at the edge; interpolation from a non-constant lets the caller influence the price downward.
+- **L1-042 — `X-Payment` header decoded without size or schema validation** (high). Attacker-supplied base64 expanded into a structured object before any payment is proven.
+- **L1-043 — Settlement call not awaited** (critical). The handler returns the paid resource while `settle()` is still in flight and never learns that it failed.
+- **L1-044 — Payment verification without visible replay or expiry check** (critical). A signed payment payload is a bearer credential; without a nonce store and the `validAfter`/`validBefore` window, one real payment buys unlimited calls.
+- **L1-045 — Payment requirements derived from request input** (high). `payTo`, `asset`, `network` or amount taken from the request being quoted. A poisoned `/.well-known/x402` manifest redirects payments from every agent that cached it, not only the one that sent the request.
+- **L1-046 — Paid route validates a required body before the payment gate** (medium). Discovery clients probe with no body; a required body makes the framework answer 422 before the payment gate runs, and the probe concludes the endpoint takes no payment. The service is invisible to paying agents while looking healthy from the inside. Verify with `npx awal x402 details <url>`.
+- **L1-047 — No spend cap found in x402 payment code** (medium, negative check). The control that turns a pricing bug, a prompt injection or a runaway retry loop into a bounded loss. On an irreversible rail it is the only control still working after the funds have moved.
+- **L1-048 — x402 SDK spend controls explicitly disabled** (critical). `spendControls: false` turns off the per-payment cap and stablecoin allowlist that the client SDKs gained in 2.23.0, restoring the default the cap was added to prevent.
+- **x402 SDK version table in the offline CVE database** — `@x402/fetch`, `@x402/axios`, `@x402/svm` and `@x402/extensions` below 2.23.0, and `@x402/core` below 2.27.0. These have no CVE identifiers and are invisible to `npm audit`. The Python and Go SDKs are deliberately absent: the same three criticals were fixed on 2026-08-18, but no fixed version number has been published, and a version table needs an exact boundary rather than a guess.
+- **docs/x402-coverage.md** — every rule mapped to the V12/CSA review (25 findings, 3 critical, published 2026-10-22), the five-attack academic analysis, and the open `x402-express` report, with the gaps named.
+- `skipPathPattern` on rules — scopes a rule away from paths where the pattern is expected. Used by L1-040 so test suites can pin testnet values without being flagged.
+- `contextRequired: 'x402'` for negative checks, so L1-047 stays silent in repositories that take no payments.
+- 13 fixtures under `death-by-mcp/fixtures-x402/` and 20 regression assertions, including two that assert the ruleset stays silent outside a payment surface.
+
+### Signal quality
+
+Validated against a production x402 implementation (`compuute-scan-api` v0.5.2, Python/FastAPI, CDP facilitator, Base mainnet): 6 findings, of which 4 are actionable — unpinned facilitator override, two payment verifications with no replay protection, and no spend cap anywhere in the codebase. The first draft of these rules produced 15 findings on the same target; tightening prose detection on L1-041, host detection on L1-039, case sensitivity on L1-043 and test-path scoping on L1-040 removed the 9 that were noise. The honesty pin still applies: these are triage signals, not confirmed exploits.
+
 ## [0.6.2] — 2026-05-22
 
 **Focus: cross-rule consistency post-L1-038. Closes runner-binary blindspot in adjacent recommendations.**

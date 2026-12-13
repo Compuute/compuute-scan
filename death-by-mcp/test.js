@@ -1044,7 +1044,7 @@ try {
 assert('Self-scan: produces valid JSON', selfScanJson !== null);
 assert('Self-scan: has findings array', selfScanJson && Array.isArray(selfScanJson.findings));
 assert('Self-scan: has discovery data', selfScanJson && selfScanJson.l0Discovery !== undefined);
-assert('Self-scan: has version', selfScanJson && selfScanJson.version === '0.6.2');
+assert('Self-scan: has version', selfScanJson && selfScanJson.version === '0.7.0');
 
 // ─────────────────────────────────────────────
 // L1-038 — npx/uvx/pipx argument injection (regression tests)
@@ -1087,6 +1087,137 @@ if (require('fs').existsSync(L1_038_FIXTURE_DIR)) {
 } else {
   assert('L1-038 fixtures directory present', false);
 }
+
+// ─────────────────────────────────────────────
+// L1-039..L1-047 — x402 agentic payment surface (regression tests)
+// ─────────────────────────────────────────────
+
+console.log('\n=== x402 Payment Surface (L1-039..L1-047) ===');
+
+const X402_FIXTURE_DIR = require('path').join(__dirname, 'fixtures-x402');
+const X402_OUT = require('path').join(__dirname, 'fixtures-x402-scan.json');
+
+let x402Findings = [];
+if (require('fs').existsSync(X402_FIXTURE_DIR)) {
+  try {
+    require('child_process').execFileSync('node', [
+      require('path').join(__dirname, '..', 'compuute-scan.js'),
+      X402_FIXTURE_DIR,
+      '--json',
+      '--output', X402_OUT,
+    ], { stdio: 'pipe', timeout: 15000 });
+  } catch { /* nonzero exit on findings is OK */ }
+  try {
+    x402Findings = JSON.parse(require('fs').readFileSync(X402_OUT, 'utf-8')).findings || [];
+  } catch { x402Findings = []; }
+}
+
+function x402Hits(ruleId, file) {
+  return x402Findings.filter(f => f.id === ruleId && f.file && f.file.endsWith(file));
+}
+
+if (require('fs').existsSync(X402_FIXTURE_DIR)) {
+  // Positive — each rule must fire on its own fixture
+  assert('L1-039 flags facilitator URL read from env',
+    x402Hits('L1-039', 'positive-facilitator-env.js').length > 0);
+  assert('L1-040 flags testnet network id in quote path',
+    x402Hits('L1-040', 'positive-testnet-mainnet.py').length > 0);
+  assert('L1-041 flags amount built by interpolation + float math',
+    x402Hits('L1-041', 'positive-amount-float.js').length > 0);
+  assert('L1-042 flags X-Payment decoded without schema or size cap',
+    x402Hits('L1-042', 'positive-decode-unvalidated.py').length > 0);
+  assert('L1-043 flags settle() that is not awaited',
+    x402Hits('L1-043', 'positive-settle-not-awaited.js').length > 0);
+  assert('L1-044 flags verify() with no nonce or validity window',
+    x402Hits('L1-044', 'positive-verify-no-replay.js').length > 0);
+  assert('L1-045 flags payment requirements taken from request input',
+    x402Hits('L1-045', 'positive-requirements-from-request.js').length > 0);
+  assert('L1-046 flags required body on a payment-gated route',
+    x402Hits('L1-046', 'positive-required-body.py').length > 0);
+  assert('L1-048 flags spendControls: false',
+    x402Hits('L1-048', 'positive-spend-controls-off.js').length > 0);
+
+  // Severity — payment-bypass and replay are financial loss, not advisory
+  assert('L1-039 is critical (settlement oracle trust)',
+    x402Hits('L1-039', 'positive-facilitator-env.js').every(f => f.severity === 'critical'));
+  assert('L1-043 is critical and not downgraded by an unrelated await',
+    x402Hits('L1-043', 'positive-settle-not-awaited.js').every(f => f.severity === 'critical' && f.mitigated === false));
+  assert('L1-044 is critical (replayable bearer payment)',
+    x402Hits('L1-044', 'positive-verify-no-replay.js').every(f => f.severity === 'critical'));
+
+  // Negative — must stay silent
+  assert('L1-039 clean on pinned HTTPS facilitator',
+    x402Hits('L1-039', 'negative-pinned-facilitator.js').length === 0);
+  assert('L1-043 clean when settlement is awaited and branched on',
+    x402Hits('L1-043', 'negative-settle-awaited.js').length === 0);
+  assert('L1-046 clean when the body is Optional',
+    x402Hits('L1-046', 'negative-optional-body.py').length === 0);
+  assert('L1-048 clean when spend controls stay on',
+    x402Hits('L1-048', 'negative-spend-controls-on.js').length === 0);
+  assert('x402 rules ignore commented-out payment code',
+    x402Findings.filter(f => f.file && f.file.endsWith('negative-comment.js')
+      && /^L1-0(39|4[0-8])$/.test(f.id)).length === 0);
+
+  // Context gate — the same verbs outside a payment surface must not fire
+  assert('x402 rules do not fire outside an x402 file',
+    x402Findings.filter(f => f.file && f.file.endsWith('negative-no-x402-context.js')
+      && /^L1-0(39|4[0-8])$/.test(f.id)).length === 0);
+
+  // Negative check — the fixture set now contains a registered cap
+  // (negative-spend-controls-on.js), so L1-047 must stay quiet here
+  assert('L1-047 silent when a spend cap exists somewhere in the codebase',
+    !x402Findings.some(f => f.id === 'L1-047'));
+} else {
+  assert('x402 fixtures directory present', false);
+}
+
+// L1-047 fires on x402 code with no cap anywhere
+const CAPLESS_DIR = '/tmp/compuute-x402-capless-' + Date.now();
+require('fs').mkdirSync(CAPLESS_DIR, { recursive: true });
+require('fs').writeFileSync(require('path').join(CAPLESS_DIR, 'pay.js'),
+  'const { facilitator } = require("./facilitator");\n'
+  + 'async function gate(paymentPayload) {\n'
+  + '  const r = await facilitator.verify(paymentPayload);\n'
+  + '  return r.isValid;\n'
+  + '}\nmodule.exports = { gate };\n');
+const CAPLESS_OUT = '/tmp/compuute-x402-capless-scan.json';
+try {
+  require('child_process').execFileSync('node', [
+    require('path').join(__dirname, '..', 'compuute-scan.js'),
+    CAPLESS_DIR, '--json', '--output', CAPLESS_OUT,
+  ], { stdio: 'pipe', timeout: 15000 });
+} catch { /* nonzero exit on findings is OK */ }
+let caplessFindings = [];
+try {
+  caplessFindings = JSON.parse(require('fs').readFileSync(CAPLESS_OUT, 'utf-8')).findings || [];
+} catch { caplessFindings = []; }
+assert('L1-047 fires on x402 code with no spend cap',
+  caplessFindings.some(f => f.id === 'L1-047'));
+try { require('fs').rmSync(CAPLESS_DIR, { recursive: true }); } catch {}
+try { require('fs').unlinkSync(CAPLESS_OUT); } catch {}
+
+// L1-047 must stay silent in a codebase that takes no payments
+const NOX402_DIR = '/tmp/compuute-nox402-' + Date.now();
+require('fs').mkdirSync(NOX402_DIR, { recursive: true });
+require('fs').writeFileSync(require('path').join(NOX402_DIR, 'app.js'),
+  'function verify(t) { return !!t; }\nfunction settle(i) { i.done = true; return i; }\nmodule.exports = { verify, settle };\n');
+const NOX402_OUT = '/tmp/compuute-nox402-scan.json';
+try {
+  require('child_process').execFileSync('node', [
+    require('path').join(__dirname, '..', 'compuute-scan.js'),
+    NOX402_DIR, '--json', '--output', NOX402_OUT,
+  ], { stdio: 'pipe', timeout: 15000 });
+} catch { /* nonzero exit on findings is OK */ }
+let noX402Findings = [];
+try {
+  noX402Findings = JSON.parse(require('fs').readFileSync(NOX402_OUT, 'utf-8')).findings || [];
+} catch { noX402Findings = []; }
+assert('L1-047 silent in a repo with no x402 surface',
+  !noX402Findings.some(f => f.id === 'L1-047'));
+assert('x402 ruleset silent in a repo with no x402 surface',
+  !noX402Findings.some(f => /^L1-0(39|4[0-8])$/.test(f.id)));
+try { require('fs').rmSync(NOX402_DIR, { recursive: true }); } catch {}
+try { require('fs').unlinkSync(NOX402_OUT); } catch {}
 
 // ─────────────────────────────────────────────
 // Summary

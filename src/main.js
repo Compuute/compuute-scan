@@ -51,7 +51,7 @@ function main() {
   const allContent = contentParts.join('\n');
 
   // Collect all per-file rules (apply config overrides)
-  let allFileRules = [...L1_RULES, ...L2_RULES, ...L3_RULES, ...L4_RULES, ...L4_RULES_EXTRA];
+  let allFileRules = [...L1_RULES, ...L1_X402_RULES, ...L2_RULES, ...L3_RULES, ...L4_RULES, ...L4_RULES_EXTRA];
   allFileRules = applyRuleConfig(allFileRules, config);
 
   // Run per-file scans
@@ -63,7 +63,7 @@ function main() {
   }
 
   // Run negative checks (apply config overrides)
-  let negativeRules = [...L1_NEGATIVE_RULES, ...L2_NEGATIVE_RULES, ...L3_NEGATIVE_RULES, ...L4_NEGATIVE_RULES];
+  let negativeRules = [...L1_NEGATIVE_RULES, ...L1_X402_NEGATIVE_RULES, ...L2_NEGATIVE_RULES, ...L3_NEGATIVE_RULES, ...L4_NEGATIVE_RULES];
   negativeRules = applyRuleConfig(negativeRules, config);
   findings.push(...runNegativeChecks(allContent, negativeRules, sourceFiles));
 

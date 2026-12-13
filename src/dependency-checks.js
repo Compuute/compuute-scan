@@ -71,6 +71,30 @@ const KNOWN_CVES = {
     { below: '1.20.3', cve: 'CVE-2024-45590', severity: 'high', title: 'Denial of service' },
   ],
 
+  // x402 agentic-payment SDKs (npm)
+  //
+  // These have no CVE identifiers. The x402 Foundation shipped the fixes on
+  // 2026-08-18 without security advisories, and the changelogs do not label
+  // them as security fixes — so `npm audit` and the PyPI index do not flag the
+  // vulnerable releases. Source: V12 review published 2026-10-22 via Cloud
+  // Security Alliance (25 findings, 3 critical). Version comparison is the only
+  // way to detect these. See docs/x402-coverage.md.
+  '@x402/fetch': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-01 (no CVE assigned)', severity: 'critical', title: 'Uncapped spending — client accepts the first payment option offered, so a hostile server can request the wallet balance' },
+  ],
+  '@x402/axios': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-01 (no CVE assigned)', severity: 'critical', title: 'Uncapped spending — client accepts the first payment option offered, so a hostile server can request the wallet balance' },
+  ],
+  '@x402/svm': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-02 (no CVE assigned)', severity: 'critical', title: 'Complete payment bypass — Solana facilitator does not check the instruction-type byte, so ApproveChecked passes as TransferChecked (affects 2.0.0-2.22.0)' },
+  ],
+  '@x402/extensions': [
+    { below: '2.23.0', cve: 'V12-CSA-2026-03 (no CVE assigned)', severity: 'critical', title: 'Cross-site signature — Sign-In-With-X signs SIWE domain and URI from the server 402 response without checking them against the contacted site' },
+  ],
+  '@x402/core': [
+    { below: '2.27.0', cve: 'V12-CSA-2026-04 (no CVE assigned)', severity: 'high', title: 'Payment bypass in the core policy layer' },
+  ],
+
   // PyPI
   'requests': [
     { below: '2.32.0', cve: 'CVE-2024-35195', severity: 'medium', title: 'Certificate verification bypass' },

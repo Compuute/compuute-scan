@@ -8,3 +8,5 @@ test-repos/
 .nightly-work/
 fixtures-l1-038-scan.json
 reports/nightly-batch-*/
+death-by-mcp/fixtures-x402-scan.json
+death-by-mcp/fixtures-l1-038-scan.json

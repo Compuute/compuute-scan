@@ -1,7 +1,7 @@
 {
   "name": "compuute-scan",
-  "version": "0.6.2",
-  "description": "Static security scanner for MCP servers. Covers 84%+ of the MCP ecosystem (TS/JS/Python/Go/Rust/C#/Java/Kotlin). Zero dependencies. OWASP + NIS2 + GDPR + DORA mapped. Offline CVE matching.",
+  "version": "0.7.0",
+  "description": "Static security scanner for MCP servers and x402 agentic-payment endpoints. Covers 84%+ of the MCP ecosystem (TS/JS/Python/Go/Rust/C#/Java/Kotlin). Zero dependencies. OWASP + NIS2 + GDPR + DORA mapped. Offline CVE matching.",
   "main": "compuute-scan.js",
   "bin": {
     "compuute-scan": "./compuute-scan.js"
@@ -13,7 +13,7 @@
     "verify:hash": "node verify-integrity.js --hash",
     "prepublishOnly": "node verify-integrity.js --audit-only && node death-by-mcp/test.js"
   },
-  "keywords": ["mcp", "security", "scanner", "owasp", "nis2", "dora", "gdpr", "audit", "pii", "python", "golang", "typescript", "rust", "csharp", "java", "kotlin", "cve"],
+  "keywords": ["mcp", "security", "scanner", "owasp", "nis2", "dora", "gdpr", "audit", "pii", "python", "golang", "typescript", "rust", "csharp", "java", "kotlin", "cve", "x402", "agentic-payments", "usdc", "base"],
   "author": "Compuute AB",
   "license": "MIT",
   "private": false,
