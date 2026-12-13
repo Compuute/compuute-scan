@@ -1,20 +1,34 @@
 # compuute-scan
 
-**Open-source security scanner for MCP servers. Detects sandboxing, code execution, dependency, and supply-chain risks across all languages with official MCP SDKs: TypeScript, JavaScript, Python, Go, Rust, C#, Java, and Kotlin. Zero dependencies.**
+**Open-source security scanner for MCP servers and the agentic payment surface. Covers every language with an official MCP SDK — TypeScript, JavaScript, Python, Go, Rust, C#, Java, Kotlin — plus x402 payment flows. Zero dependencies, fully offline, honest about its false-positive rate.**
 
 [![Version](https://img.shields.io/badge/version-0.7.0-blue)](#)
 [![License](https://img.shields.io/badge/license-MIT-green)](#license)
 [![CI](https://github.com/Compuute/compuute-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/Compuute/compuute-scan/actions/workflows/ci.yml)
 
-> **v0.6.2 — now with .NET, Java, and Kotlin support.** Released alongside the official [Microsoft MCP C# SDK v1.0](https://devblogs.microsoft.com/dotnet/release-v10-of-the-official-mcp-csharp-sdk/) (March 2026) and the official Java/Spring MCP SDK. First security scanner to cover every language with an official MCP SDK.
+> **v0.7.0 — the x402 agentic-payment surface.** Ten rules plus a vulnerable-SDK version table for servers that take payment from autonomous agents: facilitator trust, replay, settlement ordering, spend caps. The x402 Foundation shipped fixes for three critical SDK flaws on 2026-08-18 without advisories, so `npm audit` and the PyPI index never flagged the vulnerable releases — version comparison is the only detection path, and this scanner carries the table. See [docs/x402-coverage.md](docs/x402-coverage.md).
 
 ---
 
 ## What It Does
 
-`compuute-scan` analyzes MCP (Model Context Protocol) server source code for security vulnerabilities before deployment. It runs fully offline, requires no API keys, and covers **L0 Discovery**, **L1 Sandboxing**, and **dependency-level risks** — the foundational security layers every MCP server needs.
+`compuute-scan` analyzes MCP (Model Context Protocol) server source code for security vulnerabilities before deployment. It runs fully offline, requires no API keys, and covers **L0 Discovery**, **L1 Sandboxing**, **the x402 payment surface**, and **dependency-level risks**.
 
 **Supports every language with an official MCP SDK:** TypeScript, JavaScript, Python, Go, Rust, C#, Java, and Kotlin. Aligned with the MCP 2025-11-25 specification and compatible with the official Microsoft C# SDK, the Java/Spring SDK, and the community TypeScript/Python/Go/Rust SDKs.
+
+## Where This Fits
+
+MCP scanning is no longer a scarce thing. Cisco ships `mcp-scanner` under Apache 2.0, Invariant Labs ships `mcp-scan`, Snyk ships `agent-scan`, and Akto sells a commercial module. If you want a free pattern detector for MCP servers, you have four good options and this is the fifth.
+
+Three things here are not in the others:
+
+| | compuute-scan |
+|---|---|
+| **Payment surface** | Ten rules for x402 agentic payments — facilitator trust, replay, settlement ordering, request-controlled quotes, spend caps — plus a vulnerable-SDK version table. No other MCP scanner covers this. |
+| **Published false-positive rates** | Per-rule FP rates in [docs/FP-RATES.md](docs/FP-RATES.md) and a disclaimer in every output. None of the four publish independently verified detection rates. |
+| **Named maintainer** | A security consultant who audits these systems for regulated clients, not a vendor funnel. Rules land within a week of the threat intel that motivates them. |
+
+**What this tool is not.** It reads syntax, not data provenance. It produces a triage queue, not a verdict. Roughly 90% of raw findings do not survive manual review — that number is published rather than hidden, because a scanner that implies certainty is worse than one that admits what it is. Deciding whether a finding is real means reading the code, and that is a human job. If you need that done and signed for, see [compuute.se/audit](https://compuute.se/audit).
 
 ## Quick Start
 
@@ -51,7 +65,7 @@ docker compose build
 
 ## What It Scans
 
-### VIGIL Security Layers
+### Security Layers
 
 | Layer | Focus | Availability |
 |-------|-------|-------------|
@@ -162,7 +176,7 @@ compuute-scan <path> [options]
   --output, -o <file>        Write report to file
   --json                     Output as JSON
   --sarif                    Output as SARIF (GitHub Code Scanning)
-  --layer <L0-L1>            Filter by VIGIL layer
+  --layer <L0-L1>            Filter by security layer
   --min-severity <level>     Filter: critical, high, medium, low
   --fail-on-severity <level> Exit code 1 if findings >= severity (for CI)
   --verbose                  Show files being scanned
